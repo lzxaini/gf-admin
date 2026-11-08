@@ -32,6 +32,7 @@
       <el-table-column label="上期结余" align="center" prop="previousBalance" min-width="170" :formatter="formatBalance" />
       <el-table-column label="当前结余" align="center" prop="currentBalance" min-width="170" :formatter="formatBalance" />
       <el-table-column label="本次充值" align="center" prop="rechargeAmount" min-width="120" :formatter="formatBalance" />
+      <el-table-column label="操作原因" align="center" prop="remark" />
       <el-table-column label="充值操作人" align="center" prop="authorizerName" />
       <el-table-column label="充值时间" align="center" prop="createTime" width="180">
         <template #default="scope">
