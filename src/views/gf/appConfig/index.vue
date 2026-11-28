@@ -11,7 +11,7 @@
         </el-form-item>
         <el-divider content-position="left">串口配置</el-divider>
         <el-form-item label="设备路径" prop="serialDevicePath">
-          <el-input v-model.trim="form.serialDevicePath" placeholder="/dev/ttyUSB5" />
+          <el-input v-model.trim="form.serialDevicePath" placeholder="auto（自动识别）或 /dev/ttyUSB5" />
         </el-form-item>
         <el-form-item label="波特率" prop="serialBaudRate">
           <el-input-number v-model="form.serialBaudRate" :min="300" :max="3000000" :precision="0" />
@@ -87,7 +87,7 @@ const form = reactive({ treatmentMinutes: 80, heartbeatSeconds: 30,
 const rules = {
   treatmentMinutes: [{ required: true, type: 'number', min: 1, max: 255, message: '请输入 1 至 255 分钟', trigger: 'change' }],
   heartbeatSeconds: [{ required: true, type: 'number', min: 10, max: 3600, message: '请输入 10 至 3600 秒', trigger: 'change' }],
-  serialDevicePath: [{ required: true, pattern: /^\/dev\/[A-Za-z0-9._-]+$/, message: '请输入有效的 /dev/ 串口路径', trigger: 'blur' }],
+  serialDevicePath: [{ required: true, pattern: /^(?:auto|\/dev\/[A-Za-z0-9._-]+)$/, message: '请输入 auto 或有效的 /dev/ 串口路径', trigger: 'blur' }],
   serialBaudRate: [{ required: true, type: 'number', min: 300, max: 3000000, message: '波特率超出范围', trigger: 'change' }],
   serialDataBits: [{ required: true, type: 'number', min: 5, max: 8, trigger: 'change' }],
   serialStopBits: [{ required: true, type: 'number', min: 1, max: 2, trigger: 'change' }],
