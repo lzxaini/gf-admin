@@ -71,7 +71,7 @@
         <span>
           <a href="https://beian.miit.gov.cn" target="_blank">备案号</a>
         </span>
-        <span>Copyright © 2025-2026 禾壹净</span>
+        <span>Copyright © 2025-2026 富强</span>
       </div>
     </el-form>
   </div>

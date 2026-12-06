@@ -46,7 +46,7 @@ export const constantRoutes = [
     path: '/app-download',
     component: () => import('@/views/app-download/index.vue'),
     hidden: true,
-    meta: { title: '禾壹净 APP 下载' }
+    meta: { title: '富强 APP 下载' }
   },
   {
     path: '/register',

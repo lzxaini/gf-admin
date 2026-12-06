@@ -1,6 +1,6 @@
 <template>
   <div ref="pageContainer" class="app-container device-command-center" :style="{ height: pageHeight }">
-    <div class="toolbar"><div><div class="eyebrow">禾壹净 · 设备管理</div><h2>设备分布</h2></div><div class="home-actions"><el-button icon="Switch" @click="emit('switch-home')">切换到数据统计</el-button><el-button :loading="loading" @click="loadDevices">刷新设备 ↻</el-button></div></div>
+    <div class="toolbar"><div><div class="eyebrow">富强 · 设备管理</div><h2>设备分布</h2></div><div class="home-actions"><el-button icon="Switch" @click="emit('switch-home')">切换到数据统计</el-button><el-button :loading="loading" @click="loadDevices">刷新设备 ↻</el-button></div></div>
     <div class="overview-grid">
       <div class="overview-card"><span>接入设备</span><strong>{{ devices.length }}<small>台</small></strong></div>
       <div class="overview-card online"><span>在线设备</span><strong>{{ devices.filter(d => d.onlineState.label === '在线').length }}<small>台</small></strong></div>

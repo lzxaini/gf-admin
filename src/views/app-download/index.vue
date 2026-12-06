@@ -6,16 +6,16 @@
     <header class="page-header">
       <div class="brand">
         <img class="brand-logo" :src="logo" alt="" />
-        <span>禾壹净</span>
+        <span>富强</span>
       </div>
       <span class="header-label">让健康管理，更轻松一点</span>
     </header>
 
     <section class="hero">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> 禾壹净移动应用</div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> 富强移动应用</div>
         <h1>健康生活，<br /><em>从这里开始。</em></h1>
-        <p class="intro">打开禾壹净 APP，随时随地开启更便捷的健康体验。把关心放在手边，让每一天都自在从容。</p>
+        <p class="intro">打开富强 APP，随时随地开启更便捷的健康体验。把关心放在手边，让每一天都自在从容。</p>
 
         <div class="download-action">
           <a v-if="downloadUrl" class="download-button" :href="downloadUrl" target="_blank" rel="noopener noreferrer">
@@ -56,7 +56,7 @@
       </div>
     </section>
 
-    <footer class="page-footer"><span>© {{ new Date().getFullYear() }} 禾壹净</span><span>美好生活，自在同行</span></footer>
+    <footer class="page-footer"><span>© {{ new Date().getFullYear() }} 富强</span><span>美好生活，自在同行</span></footer>
   </main>
 </template>
 
