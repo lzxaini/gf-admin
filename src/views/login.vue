@@ -12,8 +12,8 @@
           <!-- <svg-icon icon-class="jfr-logo" class="logo-svg" /> -->
            <img class="logo-svg" src="../assets/logo/logo-2.png" alt="">
         </div>
-        <h3 class="title">禾壹净 · 运营管理系统</h3>
-        <p class="sub-title">HEYIJING OPERATION MANAGEMENT</p>
+        <h3 class="title">富强 · 运营管理系统</h3>
+        <p class="sub-title">FUQIANG OPERATION MANAGEMENT</p>
       </div>
 
       <!-- 账号 -->
