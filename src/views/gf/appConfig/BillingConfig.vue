@@ -58,7 +58,8 @@
         <el-button v-if="canEdit" type="primary" :loading="saving" :disabled="busy || !valid || !changed" @click="save">
           保存扣点规则
         </el-button>
-        <span class="note">保存后对所有设备的新会话生效，进行中的会话沿用原规则。</span>
+        <span v-if="canEdit" class="note">保存后对所有设备的新会话生效，进行中的会话沿用原规则。</span>
+        <span v-else class="note">当前仅可查看。全局扣点规则由系统租户中获授权的人员修改。</span>
       </div>
     </template>
     <el-alert v-else-if="!loading" type="error" title="未能获取扣点规则，请刷新规则后重试。" :closable="false" />
@@ -70,9 +71,10 @@ import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getBillingConfig, updateBillingConfig } from '@/api/gf/appConfig'
 import { checkPermi } from '@/utils/permission'
+import useUserStore from '@/store/modules/user'
 import { describeRule, formatDuration, previewCharge } from '@/utils/billing'
 
-const canEdit = checkPermi(['gf:appConfig:edit'])
+const canEdit = String(useUserStore().userInfo?.tenantId) === '0' && checkPermi(['gf:billingConfig:edit'])
 const current = ref(null)
 const form = reactive({})
 const loading = ref(false)
