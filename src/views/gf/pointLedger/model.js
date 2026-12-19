@@ -19,11 +19,31 @@ export function ledgerRange(days, now = new Date()) {
   return [start.toISOString().slice(0, 10) + ' 00:00:00', end.toISOString().slice(0, 10) + ' 23:59:59']
 }
 
+// 往返比对排除 2 月 30 日、24 点等自动进位情况，原始北京时间不经浏览器时区转换。
+export function validatePeriod(startTime, endTime) {
+  for (const value of [startTime, endTime]) {
+    if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
+      throw new Error('请填写完整的开始时间和结束时间，格式为 YYYY-MM-DD HH:mm:ss')
+    }
+    const text = value.replace(' ', 'T') + '.000Z'
+    const date = new Date(text)
+    if (!Number.isFinite(date.getTime()) || date.toISOString() !== text) {
+      throw new Error('请填写有效的日期和时间')
+    }
+  }
+  if (startTime > endTime) throw new Error('结束时间不能早于开始时间')
+}
+
 export function initialFilters(query = {}, now) {
   const deptId = typeof query.deptId === 'string' ? query.deptId.trim() : ''
   const sourceId = typeof query.sourceId === 'string' ? query.sourceId.trim() : ''
+  let times = sourceId ? [] : ledgerRange(query.today === '1' ? 1 : 7, now)
+  if (query.startTime !== undefined || query.endTime !== undefined) {
+    validatePeriod(query.startTime, query.endTime)
+    times = [query.startTime, query.endTime]
+  }
   return {
-    times: sourceId ? [] : ledgerRange(query.today === '1' ? 1 : 7, now),
+    times,
     deptField: deptId ? 'deptId' : 'deptName',
     department: deptId,
     changeType: Object.keys(changeTypes).includes(query.changeType) ? query.changeType : '',
@@ -34,9 +54,10 @@ export function initialFilters(query = {}, now) {
 
 export function buildQuery(filters) {
   const params = {}
-  if (filters.times?.length === 2) {
+  if (filters.times?.length) {
+    if (filters.times.length !== 2) throw new Error('请填写完整的开始时间和结束时间')
     const [start, end] = filters.times
-    if (start > end) throw new Error('结束时间不能早于开始时间')
+    validatePeriod(start, end)
     params.startTime = start
     params.endTime = end
   }
@@ -52,6 +73,18 @@ export function buildQuery(filters) {
   if (filters.changeType) params.changeType = filters.changeType
   if (filters.checkStatus) params.checkStatus = filters.checkStatus
   return params
+}
+
+// 只沿用已提交的门店和时间条件，按该时段内的完整流水对账。
+export function reconciliationQuery({ deptId, deptName, startTime, endTime }, now) {
+  if (startTime === undefined && endTime === undefined) {
+    [startTime, endTime] = ledgerRange(7, now)
+  }
+  validatePeriod(startTime, endTime)
+  const query = { startTime, endTime }
+  if (deptId) query.deptId = deptId
+  else if (deptName) query.deptName = deptName
+  return query
 }
 
 export function signedPoints(value) {

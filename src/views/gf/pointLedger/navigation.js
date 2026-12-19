@@ -13,6 +13,7 @@ export function usePointLedgerLink() {
   return {
     canViewLedger,
     viewDepartmentLedger: deptId => open({ deptId }),
+    viewPeriodLedger: (deptId, startTime, endTime) => open({ deptId, startTime, endTime }),
     viewRechargeLedger: row => open({
       sourceId: row.id,
       changeType: row.rechargeAmount < 0 ? 'ADJUSTMENT' : 'RECHARGE'

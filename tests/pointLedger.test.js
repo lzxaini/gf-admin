@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildQuery, changeClass, entryKey, initialFilters, ledgerCheck, ledgerRange, reviewEntry, signedPoints } from '../src/views/gf/pointLedger/model.js'
+import { buildQuery, changeClass, entryKey, initialFilters, ledgerCheck, ledgerRange, reconciliationQuery, reviewEntry, signedPoints } from '../src/views/gf/pointLedger/model.js'
 
 const now = new Date('2025-12-31T16:00:00.000Z')
 const id = '9007199254740993123'
@@ -33,6 +33,38 @@ test('联查保留完整来源编号并清除日期限制，三类来源编号�
   assert.equal(new Set(keys).size, 3)
   assert.throws(() => buildQuery(initialFilters({ sourceId: '9223372036854775808' })), /来源编号/)
   assert.throws(() => buildQuery(initialFilters({ deptId: '-1' })), /门店编号/)
+})
+
+test('自动对账返回指定门店时保留完整秒级时段，不套用近七天或今日范围', () => {
+  const period = { deptId: id, startTime: '2024-02-29 23:59:59', endTime: '2024-03-01 00:00:01' }
+  assert.deepEqual(buildQuery(initialFilters({ ...period, today: '1' }, now)), period)
+  const sameSecond = { ...period, endTime: period.startTime }
+  assert.deepEqual(buildQuery(initialFilters(sameSecond, now)), sameSecond)
+})
+
+test('流水联查拒绝单边时间、非法日历日期、不完整格式、重复参数和倒序区间', () => {
+  const startTime = '2026-01-01 00:00:00'
+  const endTime = '2026-12-31 23:59:59'
+  for (const query of [
+    { startTime }, { endTime }, { startTime: null, endTime }, { startTime, endTime: [endTime] },
+    { startTime: '2026-02-29 12:00:00', endTime }, { startTime, endTime: '2026-03-01 24:00:00' },
+    { startTime: '2026-1-01 00:00:00', endTime }, { startTime, endTime: '2026-03-01 12:00' },
+    { startTime, endTime: '2026-03-01 12:00:00.123' }, { startTime: endTime, endTime: startTime }
+  ]) {
+    assert.throws(() => buildQuery(initialFilters(query, now)), /时间/)
+  }
+  assert.throws(() => buildQuery({ ...initialFilters(), times: [startTime] }), /完整/)
+})
+
+test('自动对账仅沿用已提交门店和时间，忽略流水类别、核对状态和来源编号', () => {
+  const times = { startTime: '2025-11-20 10:20:30', endTime: '2025-11-27 17:30:40' }
+  const applied = { ...times, changeType: 'DEDUCTION', sourceId: id, checkStatus: 'CAPPED' }
+  assert.deepEqual(reconciliationQuery({ ...applied, deptName: '西湖门店' }), { ...times, deptName: '西湖门店' })
+  assert.deepEqual(reconciliationQuery({ ...applied, deptId: id }), { ...times, deptId: id })
+  const recent = { startTime: '2025-12-26 00:00:00', endTime: '2026-01-01 23:59:59' }
+  assert.deepEqual(reconciliationQuery({ deptId: id }, now), { ...recent, deptId: id })
+  assert.deepEqual(reconciliationQuery({ sourceId: id, changeType: 'RECHARGE' }, now), recent)
+  assert.throws(() => reconciliationQuery({ endTime: times.endTime }, now), /时间/)
 })
 
 test('变动方向用正负号区分，保留十位小数并区分未记录与 0', () => {
