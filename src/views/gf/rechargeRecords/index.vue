@@ -38,6 +38,11 @@
           <span>{{ scope.row.createTime }}</span>
         </template>
       </el-table-column>
+      <el-table-column v-if="canViewLedger" label="操作" align="center" width="104" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" :disabled="!row.id" @click="viewRechargeLedger(row)">余额流水</el-button>
+        </template>
+      </el-table-column>
     </el-table>
 
     <pagination v-show="total > 0" :total="total" v-model:page="queryParams.pageNum"
@@ -48,7 +53,9 @@
 <script setup name="RechargeRecords">
 import { listRechargeRecords } from "@/api/gf/rechargeRecords";
 import { formatPoints } from "@/utils/billing";
+import { usePointLedgerLink } from "../pointLedger/navigation";
 
+const { canViewLedger, viewRechargeLedger } = usePointLedgerLink();
 const formatBalance = (row, column, value) => formatPoints(value);
 
 const { proxy } = getCurrentInstance();

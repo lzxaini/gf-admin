@@ -127,9 +127,11 @@
           <el-table-column label="差额" min-width="150" align="right">
             <template #default="{ row }">{{ formatDifference(row.differencePoints) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="76" fixed="right" align="center">
+          <el-table-column label="操作" :width="canViewLedger ? 116 : 76" fixed="right" align="center">
             <template #default="{ row }">
               <el-button link type="primary" @click="showDetail(row)">核对</el-button>
+              <el-button v-if="canViewLedger" link type="primary" title="查看余额流水"
+                :disabled="!row.sessionId" @click="viewDeductionLedger(row.sessionId)">流水</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -148,10 +150,12 @@ import { useRoute } from 'vue-router'
 import { dayjs } from 'element-plus'
 import { listDeductionRecords } from '@/api/gf/deductionRecords'
 import { formatDuration, formatPoints } from '@/utils/billing'
+import { usePointLedgerLink } from '../pointLedger/navigation'
 import { buildQuery, calculatedTotal, checks, createPageLoader, formatDifference, initialFilters, modes, recordedPoints } from './model'
 import DeductionDetail from './DeductionDetail.vue'
 
 const route = useRoute()
+const { canViewLedger, viewDeductionLedger } = usePointLedgerLink()
 const filters = ref({})
 const validation = ref('')
 const state = reactive({ loading: false, failed: false, rows: [], summary: null, total: 0 })

@@ -129,9 +129,13 @@
 						<div class="cell-total">{{ formatPoints(row.total) }} pts</div>
 					</template>
 				</el-table-column>
-				<el-table-column v-if="canViewDeductions" label="操作" align="center" width="108" fixed="right">
+				<el-table-column v-if="canViewDeductions || canViewLedger" label="操作" align="center" fixed="right"
+					:width="canViewDeductions && canViewLedger && !narrow ? 172 : 108">
 					<template #default="{ row }">
-						<el-button link type="primary" :disabled="!row.deptId" @click="viewDeductions({ deptId: row.deptId })">扣点明细</el-button>
+						<el-space :direction="narrow ? 'vertical' : 'horizontal'" :size="narrow ? 2 : 8">
+							<el-button v-if="canViewDeductions" link type="primary" :disabled="!row.deptId" @click="viewDeductions({ deptId: row.deptId })">扣点明细</el-button>
+							<el-button v-if="canViewLedger" link type="primary" :disabled="!row.deptId" @click="viewDepartmentLedger(row.deptId)">余额流水</el-button>
+						</el-space>
 					</template>
 				</el-table-column>
 			</el-table>
@@ -154,12 +158,16 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
 import { getDashboardApi, getUserExtendListApi } from '@/api/gf/device';
 import { formatPoints } from '@/utils/billing';
 import { useDeductionLink } from '../deductionRecords/navigation';
+import { usePointLedgerLink } from '../pointLedger/navigation';
 import { Coin, Monitor, TrendCharts, Wallet, Top, Bottom } from '@element-plus/icons-vue';
 
 const { canViewDeductions, viewDeductions } = useDeductionLink();
+const { canViewLedger, viewDepartmentLedger } = usePointLedgerLink();
+const narrow = useMediaQuery('(max-width: 768px)');
 const loading = ref(false);
 const dashboard = ref({});
 const stores = ref([]);
