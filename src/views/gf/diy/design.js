@@ -39,6 +39,35 @@ export function intersect(a, b) {
     a.left + a.width > b.left && a.top + a.height > b.top
 }
 
+// 分隔线只负责排版，弹窗关闭后会消失，都不能单独替代原页面。
+function hasPageBody({ id, property: p }) {
+  const text = value => typeof value === 'string' && !!value.trim()
+  const media = value => text(value) && /^(?:\/(?!\/)|https:\/\/)/i.test(value)
+    && !/[\s"'\\]/.test(value) && !value.includes('..')
+  const list = value => Array.isArray(value) ? value.filter(row => row && typeof row === 'object') : []
+  switch (id) {
+    case 'ImageBar':
+    case 'HotZone': return media(p.imgUrl)
+    case 'VideoPlayer': return media(p.videoUrl)
+    case 'Carousel': return list(p.items).some(row => media(row.type === 'video' ? row.videoUrl : row.imgUrl))
+    case 'MagicCube': return list(p.list).some(row => media(row.imgUrl) && row.width > 0 && row.height > 0)
+    case 'Divider':
+    case 'Popover': return false
+    case 'FloatingActionButton': return list(p.list).length > 0
+    case 'TextBlock': return text(p.content)
+    case 'NoticeBar': return list(p.contents).some(row => text(row.text))
+    case 'TitleBar': return text(p.title) || text(p.description) || media(p.bgImgUrl) || !!p.more?.show
+    case 'MenuGrid':
+    case 'IconCard':
+    case 'MenuSwiper':
+    case 'MenuList':
+      return (id === 'MenuGrid' && p.showTitle && text(p.title)) || list(p.list).some(row =>
+        media(row.iconUrl) || (id === 'MenuSwiper' && p.layout === 'icon' ? false : text(row.title)) ||
+        (['MenuGrid', 'MenuList'].includes(id) && text(row.subtitle)))
+    default: return true
+  }
+}
+
 export function validateContent({ pages, tabBar }, publishing = false) {
   const destinations = Object.assign({}, ...Object.values(linkGroups(pages)))
   const empty = new Set(pages.filter(page => page.code.startsWith('custom_') && !page.components.length).map(page => page.code))
@@ -60,6 +89,9 @@ export function validateContent({ pages, tabBar }, publishing = false) {
   }
 
   for (const page of pages) {
+    if (publishing && page.components.length && !page.components.some(hasPageBody)) {
+      return page.name + ' 没有可显示的内容，请添加正文或有效素材。分隔线和弹窗不能单独成页。'
+    }
     for (const [index, block] of page.components.entries()) {
       const location = page.name + ' 第 ' + (index + 1) + ' 个组件，'
       const reason = check(block.property)

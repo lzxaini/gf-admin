@@ -54,6 +54,7 @@
             <el-button text icon="ArrowLeft" :disabled="busy" @click="closeEditor">模板列表</el-button>
             <el-input v-model="draft.name" maxlength="60" :readonly="!canEdit || busy" placeholder="模板名称" style="width: 220px" />
             <span class="hint">{{ dirty ? '尚未保存' : '草稿 v' + draft.version }}</span>
+            <el-button v-if="upload" type="warning" link @click="upload.cancel()">取消上传</el-button>
           </div>
           <div class="actions">
             <el-button v-if="canEdit && draft.id" :disabled="busy" text @click="saveAs">另存为</el-button>
@@ -67,7 +68,8 @@
           </div>
         </div>
       </template>
-      <Designer v-if="editing" v-loading="busy" v-model:code="code" :config="draft.config" :editable="canEdit && !busy" />
+      <Designer v-if="editing" v-loading="busy" :element-loading-text="upload ? '素材上传中，请稍候' : ''"
+        :inert="upload ? '' : null" :uploading="!!upload" v-model:code="code" :config="draft.config" :editable="canEdit && !busy" />
     </el-dialog>
 
     <el-dialog v-model="previewing" title="草稿预览" width="500px" append-to-body @closed="ticket = null">
@@ -92,7 +94,7 @@
 </template>
 
 <script setup name="GfDiy">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkPermi } from '@/utils/permission'
@@ -109,7 +111,9 @@ const canQuery = checkPermi(['gf:diy:query'])
 const canPublish = checkPermi(['gf:diy:publish'])
 const canRemove = checkPermi(['gf:diy:remove'])
 const rows = ref([])
-const busy = ref(false)
+const running = ref(false)
+const upload = shallowRef(null)
+const busy = computed(() => running.value || !!upload.value)
 const keyword = ref('')
 const published = computed(() => rows.value.find(item => item.published))
 const filtered = computed(() => rows.value.filter(item => item.name.includes(keyword.value.trim())))
@@ -123,16 +127,30 @@ const ticket = ref(null)
 const h5 = ref(import.meta.env.VITE_APP_DIY_H5_URL || '')
 const link = computed(() => ticket.value ? previewUrl(h5.value, ticket.value.code, ticket.value.token) : '')
 
+// 图片和视频共用同一编辑锁。上传期间不切换目标、保存或发布；取消后忽略旧请求的迟到回调。
+provide('gfDiyUpload', {
+  begin(uid, cancel) {
+    if (busy.value || !editing.value || !canEdit) return false
+    upload.value = { uid, cancel }
+    return true
+  },
+  finish(uid) {
+    if (!upload.value || upload.value.uid !== uid) return false
+    upload.value = null
+    return true
+  }
+})
+
 async function run(action) {
   if (busy.value) return
-  busy.value = true
+  running.value = true
   try {
     await action()
   } catch (reason) {
     // 接口错误由项目的请求拦截器提示。失败时保留草稿和原版本，避免覆盖其他操作人的更改。
     if (reason !== 'cancel' && reason !== 'close') console.error('装修操作失败', reason)
   } finally {
-    busy.value = false
+    running.value = false
   }
 }
 
@@ -175,7 +193,7 @@ async function closeEditor() {
 }
 onBeforeRouteLeave(() => !editing.value || closeEditor())
 function warnOnLeave(event) {
-  if (!dirty.value) return
+  if (!dirty.value && !upload.value) return
   event.preventDefault()
   event.returnValue = ''
 }
@@ -254,19 +272,25 @@ function publish(row) {
 
 function disable(row) {
   return run(async () => {
-    await ElMessageBox.confirm('停用「' + row.name + '」后，将恢复原版业务页面。', '停用模板', { type: 'warning' })
-    await disableTemplate(row.id)
-    ElMessage.success('已停用')
-    await refresh()
+    await ElMessageBox.confirm('停用「' + row.name + '」线上 v' + row.publishedVersion + ' 后，将恢复原版业务页面。', '停用模板', { type: 'warning' })
+    try {
+      await disableTemplate(row)
+      ElMessage.success('已停用')
+    } finally {
+      await refresh()
+    }
   })
 }
 
 function remove(row) {
   return run(async () => {
-    await ElMessageBox.confirm('删除「' + row.name + '」及其全部页面？删除后无法恢复。', '删除模板', { type: 'warning' })
-    await deleteTemplate(row.id)
-    ElMessage.success('已删除')
-    await refresh()
+    await ElMessageBox.confirm('删除「' + row.name + '」草稿 v' + row.version + ' 及其全部页面？删除后无法恢复。', '删除模板', { type: 'warning' })
+    try {
+      await deleteTemplate(row)
+      ElMessage.success('已删除')
+    } finally {
+      await refresh()
+    }
   })
 }
 

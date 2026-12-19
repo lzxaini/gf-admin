@@ -104,3 +104,35 @@ test('预览保留部署子目录，拦截非法地址', () => {
   assert.equal(asset('//external.test/a'), '')
   assert.equal(asset('/profile/a.png'), '/profile/a.png')
 })
+
+test('空素材和空列表可暂存，发布前必须有可显示的内容，空系统页保留原版', () => {
+  const { config } = createTemplate()
+  const page = config.pages[0]
+  assert.equal(validateContent(config, true), '')
+  for (const id of ['ImageBar', 'VideoPlayer', 'HotZone', 'Carousel', 'MagicCube', 'Popover']) {
+    page.components = [createBlock(id)]
+    assert.equal(validateContent(config), '')
+    assert.match(validateContent(config, true), /个人中心.*没有可显示的内容/)
+  }
+  const carousel = createBlock('Carousel')
+  carousel.property.items = [{ type: 'video', imgUrl: '/profile/poster.png' }]
+  page.components = [carousel, { id: 'MenuGrid', property: { list: [] } }, { id: 'TextBlock', property: { content: '  ' } }]
+  assert.match(validateContent(config, true), /没有可显示的内容/)
+  carousel.property.items[0].videoUrl = '/profile/demo.mp4'
+  assert.equal(validateContent(config, true), '')
+})
+
+test('分隔线与弹窗不能单独替代页面，配有正文时允许发布', () => {
+  const { config } = createTemplate()
+  const page = config.pages[0]
+  const divider = createBlock('Divider')
+  const popover = createBlock('Popover')
+  popover.property.list[0].imgUrl = '/static/icon/my_menu_1.png'
+  for (const blocks of [[createBlock('ImageBar'), divider], [popover], [divider, popover]]) {
+    page.components = blocks
+    assert.equal(validateContent(config), '')
+    assert.match(validateContent(config, true), /分隔线和弹窗不能单独成页/)
+  }
+  page.components = [divider, popover, createBlock('TextBlock')]
+  assert.equal(validateContent(config, true), '')
+})

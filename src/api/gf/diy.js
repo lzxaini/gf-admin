@@ -22,10 +22,10 @@ export function publishTemplate({ id, version }) {
   return request({ url: base + '/publish/' + id, method: 'put', params: { version } })
 }
 
-export function disableTemplate(id) {
-  return request({ url: base + '/disable/' + id, method: 'put' })
+export function disableTemplate({ id, publishedVersion }) {
+  return request({ url: base + '/disable/' + id, method: 'put', params: { version: publishedVersion } })
 }
 
-export function deleteTemplate(id) {
-  return request({ url: base + '/' + id, method: 'delete' })
+export function deleteTemplate({ id, version }) {
+  return request({ url: base + '/' + id, method: 'delete', params: { version } })
 }

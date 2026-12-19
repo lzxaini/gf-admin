@@ -6,7 +6,7 @@
           <b>页面</b>
           <el-button v-if="editable" type="primary" link icon="Plus" :disabled="pages.length >= 50" @click="newPage()">新增</el-button>
         </div>
-        <el-select :model-value="code" filterable @change="switchPage">
+        <el-select :model-value="code" :disabled="uploading" filterable @change="switchPage">
           <el-option-group v-for="(items, name) in pageGroups" :key="name" :label="name">
             <el-option v-for="item in items" :key="item.code" :label="item.name || item.code" :value="item.code">
               {{ item.name || item.code }} <small>· {{ item.components.length }} 项</small>
@@ -133,7 +133,7 @@
           <p class="note">{{ isCustom ? '自定义页' : '系统页' }} · {{ code }}</p>
           <el-input v-model="page.name" placeholder="页面名称" maxlength="60" />
           <h4>页面背景</h4>
-          <FieldPanel :model="page.page" :fields="pageFields" :pages="pages" @change="(key, value) => page.page[key] = value" />
+          <FieldPanel :key="page.code" :model="page.page" :fields="pageFields" :pages="pages" @change="(key, value) => page.page[key] = value" />
           <h4>顶部导航</h4>
           <FieldPanel :model="nav" :fields="navFields" :pages="pages" @change="(key, value) => nav[key] = value" />
           <h4>组件顺序</h4>
@@ -158,7 +158,7 @@ import AreaPicker from './AreaPicker.vue'
 import FieldPanel from './FieldPanel.vue'
 import BlockPreview from './BlockPreview.vue'
 
-const props = defineProps({ config: Object, code: String, editable: Boolean })
+const props = defineProps({ config: Object, code: String, editable: Boolean, uploading: Boolean })
 const emit = defineEmits(['update:code'])
 const keyword = ref('')
 const mode = ref('page')
@@ -184,6 +184,7 @@ function blockKey(block) {
 }
 
 function switchPage(code) {
+  if (props.uploading) return
   emit('update:code', code)
   mode.value = 'page'
   active.value = -1
