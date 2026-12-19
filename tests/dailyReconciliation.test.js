@@ -43,7 +43,8 @@ test('历史查询不截断日期范围或门店编号，结论与处理状态�
 
 test('已知异常原因按类别展示，未知类型有回退文案', () => {
   const types = ['BALANCE_DIFF', 'ENTRY_MISMATCH', 'CHAIN_BREAK', 'MISSING_SNAPSHOT',
-    'AMBIGUOUS_ORDER', 'ACCOUNT', 'NO_OPENING', 'AFTER_PERIOD']
+    'AMBIGUOUS_ORDER', 'ACCOUNT', 'NO_OPENING', 'AFTER_PERIOD', 'DELETED_RECHARGE']
+  assert.equal(issueLabel('DELETED_RECHARGE'), '已删除充值或调整')
   assert.equal(new Set(types.map(issueLabel)).size, types.length)
   assert.equal(issueLabel('FUTURE'), '核对异常')
   assert.equal(expectedBalanceLabel('ENTRY_MISMATCH'), '预期变动后余额')

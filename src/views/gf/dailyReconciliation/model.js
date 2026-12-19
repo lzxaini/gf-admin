@@ -11,7 +11,7 @@ export const statuses = {
 const issues = {
   BALANCE_DIFF: '期末差额', ENTRY_MISMATCH: '单笔不平', CHAIN_BREAK: '余额不衔接',
   MISSING_SNAPSHOT: '缺少余额记录', AMBIGUOUS_ORDER: '同秒流水顺序不明', ACCOUNT: '账户异常',
-  NO_OPENING: '缺少期初', AFTER_PERIOD: '期后数据异常'
+  NO_OPENING: '缺少期初', AFTER_PERIOD: '期后数据异常', DELETED_RECHARGE: '已删除充值或调整'
 }
 
 export function issueLabel(type) {
