@@ -43,7 +43,8 @@
 			<div class="metric-card">
 				<div class="metric-header">
 					<span class="metric-label">今日消耗</span>
-					<el-icon class="metric-icon" :size="20"><TrendCharts /></el-icon>
+					<el-button v-if="canViewDeductions" link type="primary" @click="viewDeductions({ today: '1' })">查看明细</el-button>
+					<el-icon v-else class="metric-icon" :size="20"><TrendCharts /></el-icon>
 				</div>
 				<div class="metric-value">{{ formatPoints(dashboard.todayConsumedPoints) }}</div>
 				<div class="metric-unit">pts</div>
@@ -128,6 +129,11 @@
 						<div class="cell-total">{{ formatPoints(row.total) }} pts</div>
 					</template>
 				</el-table-column>
+				<el-table-column v-if="canViewDeductions" label="操作" align="center" width="108" fixed="right">
+					<template #default="{ row }">
+						<el-button link type="primary" :disabled="!row.deptId" @click="viewDeductions({ deptId: row.deptId })">扣点明细</el-button>
+					</template>
+				</el-table-column>
 			</el-table>
 
 			<div class="pagination-wrap">
@@ -150,8 +156,10 @@
 import { ref, computed, onMounted } from 'vue';
 import { getDashboardApi, getUserExtendListApi } from '@/api/gf/device';
 import { formatPoints } from '@/utils/billing';
+import { useDeductionLink } from '../deductionRecords/navigation';
 import { Coin, Monitor, TrendCharts, Wallet, Top, Bottom } from '@element-plus/icons-vue';
 
+const { canViewDeductions, viewDeductions } = useDeductionLink();
 const loading = ref(false);
 const dashboard = ref({});
 const stores = ref([]);

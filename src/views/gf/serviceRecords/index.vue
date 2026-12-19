@@ -105,6 +105,10 @@
       <el-table-column label="实扣点数" align="right" prop="chargedPoints" min-width="145">
         <template #default="{ row }">
           <el-tag v-if="row.billingStatus === 'OPEN' && row.billingMode !== 'COUNT'" type="info">待结算</el-tag>
+          <el-button v-else-if="canViewDeductions && row.sessionId && row.chargedPoints != null" type="primary" link
+            title="查看本次扣点明细" @click="viewDeductions({ sessionId: row.sessionId })">
+            {{ formatPoints(row.chargedPoints) }}
+          </el-button>
           <span v-else>{{ formatPoints(row.chargedPoints) }}</span>
         </template>
       </el-table-column>
@@ -131,9 +135,11 @@
 import { dayjs } from 'element-plus'
 import { listServiceSession, getSessionDetail } from "@/api/gf/serviceRecords";
 import { describeRule, formatDuration, formatPoints } from "@/utils/billing";
+import { useDeductionLink } from '../deductionRecords/navigation'
 // import { deptTreeSelect } from "@/api/system/user";
 
 const { proxy } = getCurrentInstance();
+const { canViewDeductions, viewDeductions } = useDeductionLink()
 const { iot_device_status, gf_service } = proxy.useDict("iot_device_status", "gf_service");
 
 const serviceRecordsList = ref([]);
