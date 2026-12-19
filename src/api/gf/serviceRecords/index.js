@@ -52,7 +52,7 @@ export function delServiceRecords(id) {
   })
 }
 
-// 查询服务会话列表（按sessionId聚合，同一50分钟周期合并为一条）
+// 查询服务会话列表（按 sessionId 聚合暂停前后的运行记录）
 export function listServiceSession(query) {
   return request({
     url: '/gf/serviceRecords/sessionList',

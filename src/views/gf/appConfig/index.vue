@@ -1,5 +1,6 @@
 <template>
   <div class="app-container">
+    <BillingConfig v-if="checkPermi(['gf:appConfig:query'])" />
     <el-card v-loading="loading" header="APP 配置管理">
       <el-alert title="以下配置适用于全部安卓设备。治疗时长从下一次扫码会话生效；MQTT 参数保存后设备将重新连接；串口参数在设备空闲时生效。" type="info" :closable="false" class="mb8" />
       <el-form ref="formRef" :model="form" :rules="rules" label-width="160px" style="max-width: 640px">
@@ -70,6 +71,8 @@
 
 <script setup name="AppConfig">
 import { getAppConfig, updateAppConfig, controlAppDebug } from '@/api/gf/appConfig'
+import { checkPermi } from '@/utils/permission'
+import BillingConfig from './BillingConfig.vue'
 
 const { proxy } = getCurrentInstance()
 const formRef = ref(null)

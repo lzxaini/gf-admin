@@ -25,7 +25,7 @@
 					<span class="metric-label">点数余额</span>
 					<el-icon class="metric-icon" :size="20"><Coin /></el-icon>
 				</div>
-				<div class="metric-value">{{ formatNumber(dashboard.remainingPoints) }}</div>
+				<div class="metric-value">{{ formatPoints(dashboard.remainingPoints) }}</div>
 				<div class="metric-unit">pts</div>
 				<div v-if="dashboard.remainingPoints <= 10" class="metric-alert">余额不足，请及时充值</div>
 			</div>
@@ -45,7 +45,7 @@
 					<span class="metric-label">今日消耗</span>
 					<el-icon class="metric-icon" :size="20"><TrendCharts /></el-icon>
 				</div>
-				<div class="metric-value">{{ dashboard.todayConsumedPoints ?? 0 }}</div>
+				<div class="metric-value">{{ formatPoints(dashboard.todayConsumedPoints) }}</div>
 				<div class="metric-unit">pts</div>
 				<div class="metric-trend" :class="getTrendClass(dashboard.todayConsumedPointsGrowthRate)">
 					<el-icon :size="14"><Top v-if="dashboard.todayConsumedPointsGrowthRate >= 0" /><Bottom v-else /></el-icon>
@@ -58,7 +58,7 @@
 					<span class="metric-label">今日充值</span>
 					<el-icon class="metric-icon" :size="20"><Wallet /></el-icon>
 				</div>
-				<div class="metric-value">{{ dashboard.todayRechargeAmount ?? 0 }}</div>
+				<div class="metric-value">{{ formatPoints(dashboard.todayRechargeAmount) }}</div>
 				<div class="metric-unit">pts</div>
 				<div class="metric-trend" :class="getTrendClass(dashboard.todayRechargeAmountGrowthRate)">
 					<el-icon :size="14"><Top v-if="dashboard.todayRechargeAmountGrowthRate >= 0" /><Bottom v-else /></el-icon>
@@ -70,7 +70,7 @@
 		<!-- Service Ratios Section -->
 		<div class="section-card">
 			<div class="section-header">
-				<h2 class="section-title">项目消耗分析</h2>
+				<h2 class="section-title">今日各项目服务次数占比</h2>
 				<el-tag size="small" effect="plain">实时数据</el-tag>
 			</div>
 
@@ -90,8 +90,8 @@
 			</div>
 
 			<div class="section-footer">
-				<span class="footer-label">总消耗</span>
-				<span class="footer-value">{{ sumRatios() }} pts</span>
+				<span class="footer-label">今日总消耗</span>
+				<span class="footer-value">{{ formatPoints(dashboard.todayConsumedPoints) }} pts</span>
 			</div>
 		</div>
 
@@ -118,14 +118,14 @@
 						<div class="cell-name">{{ row.deptName }}</div>
 					</template>
 				</el-table-column>
-				<el-table-column prop="accountBalance" label="剩余点数" align="right" sortable="custom">
+				<el-table-column prop="accountBalance" label="剩余点数" align="right" min-width="200" sortable="custom">
 					<template #default="{ row }">
-						<div class="cell-balance" :class="{ 'balance-low': row.accountBalance < 10 }">{{ formatNumber(row.accountBalance) }} pts</div>
+						<div class="cell-balance" :class="{ 'balance-low': row.accountBalance < 10 }">{{ formatPoints(row.accountBalance) }} pts</div>
 					</template>
 				</el-table-column>
-				<el-table-column prop="total" label="累计充值" align="right" sortable="custom">
+				<el-table-column prop="total" label="累计充值" align="right" min-width="160" sortable="custom">
 					<template #default="{ row }">
-						<div class="cell-total">{{ formatNumber(row.total) }} pts</div>
+						<div class="cell-total">{{ formatPoints(row.total) }} pts</div>
 					</template>
 				</el-table-column>
 			</el-table>
@@ -149,6 +149,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { getDashboardApi, getUserExtendListApi } from '@/api/gf/device';
+import { formatPoints } from '@/utils/billing';
 import { Coin, Monitor, TrendCharts, Wallet, Top, Bottom } from '@element-plus/icons-vue';
 
 const loading = ref(false);
@@ -170,12 +171,6 @@ const isAsc = ref('');
 
 const SORT_ORDER_MAP = { ascending: 'asc', descending: 'desc' };
 
-function formatNumber(v) {
-	if (v == null) return 0;
-	if (typeof v === 'number') return Number(v).toFixed(2).replace(/\.00$/, '');
-	return v;
-}
-
 function formatRate(v) {
 	if (v == null) return 0;
 	return Number(v).toFixed(2).replace(/\.00$/, '');
@@ -196,10 +191,6 @@ function serviceName(type) {
 function getTrendClass(rate) {
 	if (!rate) return 'trend-neutral';
 	return rate >= 0 ? 'trend-up' : 'trend-down';
-}
-
-function sumRatios() {
-	return (dashboard.value.todayServiceRatios || []).reduce((s, it) => s + (Number(it.ratio) || 0), 0).toFixed(2);
 }
 
 const filteredStores = computed(() => {
@@ -406,6 +397,8 @@ $rounded-xl: 20px;
 
 	.metric-value {
 		font-size: 36px;
+		overflow-wrap: anywhere;
+		font-variant-numeric: tabular-nums;
 		font-weight: 600;
 		color: $ink;
 		line-height: 1.1;

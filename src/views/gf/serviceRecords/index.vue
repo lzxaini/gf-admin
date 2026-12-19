@@ -86,29 +86,33 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="服务单号" align="center" prop="code" />
-      <el-table-column label="设备识别号" align="center" prop="serialNumber" />
-      <el-table-column label="部门" align="center" prop="deptName" />
-      <!-- <el-table-column label="服务者" align="center" prop="userName" /> -->
-      <!-- <el-table-column label="总运行时长（分）" align="center" prop="totalRunningTime">
-        <template #default="scope">
-          <el-tag :type="scope.row.totalRunningTime > 0 ? 'success' : 'info'">
-            {{ scope.row.totalRunningTime }} 分钟
-          </el-tag>
+      <el-table-column label="服务单号" align="center" prop="code" min-width="175" />
+      <el-table-column label="设备识别号" align="center" prop="serialNumber" min-width="165" />
+      <el-table-column label="部门" align="center" prop="deptName" min-width="120" />
+      <el-table-column label="有效时长" align="center" prop="durationMs" min-width="135">
+        <template #default="{ row }">
+          <el-tooltip v-if="row.billingStatus === 'OPEN'" content="仅累计已结束的运行段，当前运行段会在暂停或结束时计入。" placement="top">
+            <span>已累计 {{ formatDuration(row.durationMs) }}</span>
+          </el-tooltip>
+          <span v-else>{{ formatDuration(row.durationMs) }}</span>
         </template>
-      </el-table-column> -->
-      <!-- <el-table-column label="暂停次数" align="center" prop="pauseCount">
-        <template #default="scope">
-          <el-tag v-if="scope.row.pauseCount > 0" type="warning" size="small">
-            {{ scope.row.pauseCount }} 次
-          </el-tag>
-          <span v-else>无暂停</span>
+      </el-table-column>
+      <el-table-column label="扣点规则" align="center" prop="billingMode" min-width="210">
+        <template #default="{ row }">
+          {{ describeRule(row.billingMode, row.minutesPerPoint, row.rounding) }}
         </template>
-      </el-table-column> -->
+      </el-table-column>
+      <el-table-column label="实扣点数" align="right" prop="chargedPoints" min-width="145">
+        <template #default="{ row }">
+          <el-tag v-if="row.billingStatus === 'OPEN' && row.billingMode !== 'COUNT'" type="info">待结算</el-tag>
+          <span v-else>{{ formatPoints(row.chargedPoints) }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="会话开始" align="center" prop="sessionStart" width="180" />
       <el-table-column label="会话结束" align="center" prop="sessionEnd" width="180">
         <template #default="scope">
-          <span>{{ scope.row.sessionEnd || '进行中' }}</span>
+          <span v-if="scope.row.billingStatus === 'OPEN' || (!scope.row.billingStatus && Number(scope.row.status) === 1)">进行中</span>
+          <span v-else>{{ scope.row.sessionEnd || '—' }}</span>
         </template>
       </el-table-column>
       <!-- <el-table-column label="状态" align="center" prop="status" width="100">
@@ -126,6 +130,7 @@
 <script setup name="ServiceRecords">
 import { dayjs } from 'element-plus'
 import { listServiceSession, getSessionDetail } from "@/api/gf/serviceRecords";
+import { describeRule, formatDuration, formatPoints } from "@/utils/billing";
 // import { deptTreeSelect } from "@/api/system/user";
 
 const { proxy } = getCurrentInstance();
