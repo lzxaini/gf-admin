@@ -20,9 +20,10 @@
       </div>
       <el-table :data="filtered" row-key="id">
         <el-table-column prop="name" label="模板名称" min-width="180" show-overflow-tooltip />
-        <el-table-column label="线上状态" width="112">
+        <el-table-column label="线上状态" width="185">
           <template #default="{ row }">
-            <el-tag :type="row.published ? 'success' : 'info'" effect="light">{{ row.published ? '使用中' : '未启用' }}</el-tag>
+            <el-tag :type="row.published ? 'success' : 'info'" effect="light">{{ row.published ? '线上 v' + row.publishedVersion : '未启用' }}</el-tag>
+            <el-tag v-if="row.published && row.publishedVersion !== row.version" type="warning">有新草稿</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="version" label="草稿版本" width="94" />
@@ -46,15 +47,16 @@
     </el-card>
 
     <el-dialog v-model="editing" title="移动端装修" append-to-body destroy-on-close :close-on-click-modal="false"
-      :before-close="closeEditor" :show-close="false" width="640px">
+      :before-close="closeEditor" :show-close="false" fullscreen class="gf-diy-dialog">
       <template #header>
         <div class="bar">
           <div class="actions">
             <el-button text icon="ArrowLeft" :disabled="busy" @click="closeEditor">模板列表</el-button>
-            <el-input v-model="draft.name" maxlength="60" :readonly="!canEdit" placeholder="模板名称" style="width: 220px" />
+            <el-input v-model="draft.name" maxlength="60" :readonly="!canEdit || busy" placeholder="模板名称" style="width: 220px" />
             <span class="hint">{{ dirty ? '尚未保存' : '草稿 v' + draft.version }}</span>
           </div>
           <div class="actions">
+            <el-button v-if="canEdit && draft.id" :disabled="busy" text @click="saveAs">另存为</el-button>
             <el-button v-if="canEdit" :disabled="busy || !dirty" icon="FolderChecked" @click="save">保存草稿</el-button>
             <el-button v-if="canQuery" :disabled="busy" icon="View" @click="preview(draft, code)">
               {{ dirty ? '保存并预览' : '预览草稿' }}
@@ -65,11 +67,7 @@
           </div>
         </div>
       </template>
-      <el-form v-loading="busy" label-width="100px" :disabled="!canEdit">
-        <el-form-item v-for="page in draft.config.pages" :key="page.code" :label="page.code">
-          <el-input v-model="page.name" maxlength="60" placeholder="页面名称" />
-        </el-form-item>
-      </el-form>
+      <Designer v-if="editing" v-loading="busy" v-model:code="code" :config="draft.config" :editable="canEdit && !busy" />
     </el-dialog>
 
     <el-dialog v-model="previewing" title="草稿预览" width="500px" append-to-body @closed="ticket = null">
@@ -103,6 +101,8 @@ import {
   disableTemplate, deleteTemplate
 } from '@/api/gf/diy'
 import { createTemplate, hydrateTemplate, validateDraft, previewUrl } from './model'
+import { validateContent } from './design'
+import Designer from './Designer.vue'
 
 const canEdit = checkPermi(['gf:diy:edit'])
 const canQuery = checkPermi(['gf:diy:query'])
@@ -185,7 +185,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', warnOnLeave))
 async function persist() {
   if (!canEdit || !dirty.value) return draft.value
   draft.value.name = draft.value.name.trim()
-  const error = validateDraft(draft.value)
+  const error = validateDraft(draft.value) || validateContent(draft.value.config)
   if (error) {
     ElMessage.warning(error)
     return null
@@ -199,6 +199,21 @@ async function persist() {
 }
 function save() {
   return run(persist)
+}
+function saveAs() {
+  return run(async () => {
+    const { value } = await ElMessageBox.prompt('保留原模板，将当前编辑内容保存为新草稿。', '另存为', {
+      inputValue: draft.value.name.slice(0, 55) + ' 副本',
+      inputValidator: value => !!value?.trim() && value.length <= 60 || '请输入 1 至 60 个字符'
+    })
+    const original = draft.value
+    draft.value = { name: value.trim(), config: original.config }
+    try {
+      await persist()
+    } finally {
+      if (!draft.value.id) draft.value = original
+    }
+  })
 }
 
 function preview(row, pageCode = 'my') {
@@ -221,6 +236,10 @@ async function copyLink() {
 
 function publish(row) {
   return run(async () => {
+    if (row === draft.value) {
+      const error = validateDraft(row) || validateContent(row.config, true)
+      if (error) return ElMessage.warning(error)
+    }
     const message = dirty.value ? '保存并发布当前整套草稿' : '发布整套草稿 v' + row.version
     await ElMessageBox.confirm(message + '？所有用户将看到新版本，当前线上内容会被替换。', '发布「' + row.name + '」', {
       type: 'warning', confirmButtonText: '确认发布'
@@ -255,6 +274,9 @@ load()
 </script>
 
 <style scoped>
+:global(.gf-diy-dialog.el-dialog) { padding: 0; }
+:global(.gf-diy-dialog .el-dialog__header) { padding: 18px 22px; margin: 0; }
+:global(.gf-diy-dialog .el-dialog__body) { padding: 0; overflow-x: auto; }
 .bar, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .bar { justify-content: space-between; }
 .actions .el-button + .el-button { margin-left: 0; }
