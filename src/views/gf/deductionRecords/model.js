@@ -3,10 +3,12 @@ import { formatPoints } from '../../../utils/billing.js'
 export const modes = { COUNT: '按次', MINUTE: '按分钟', SECOND: '按秒' }
 export const checks = {
   NORMAL: { label: '一致', type: 'success', note: '实扣点数与按本次会话规则重算的点数一致。' },
-  LESS: { label: '实扣较少', type: 'warning', note: '实扣低于重算应扣，可能受到扣点时余额上限的影响。账单未留存余额快照，仅凭本笔记录无法确认原因。' },
+  CAPPED: { label: '余额不足扣至 0', type: 'warning', note: '扣前余额低于当时应扣，系统只扣除当时可用的余额，扣后余额为 0 点。' },
+  MISMATCH: { label: '账目不符', type: 'danger', note: '账单核对未通过，请核对当时应扣、重算应扣、实扣、余额变动及余额不足标识。' },
+  LESS: { label: '实扣较少', type: 'warning', note: '实扣低于重算应扣。仅凭差额无法确认当时是否余额不足。' },
   MORE: { label: '实扣较多', type: 'danger', note: '实扣高于重算应扣。请按会话编号核实服务记录、计费规则和有效时长。' },
   ZERO: { label: '零点结算', type: 'info', note: '按会话规则重算为 0 点，本次已结算，实际未扣点。' },
-  UNKNOWN: { label: '数据不足', type: 'info', note: '账单中的计费信息不足，无法完成核对。缺失值以 “—” 表示，不计作 0 点。' }
+  UNKNOWN: { label: '数据不足', type: 'info', note: '计费规则或账户记录不完整，无法完成核对。缺失值不计作 0 点。' }
 }
 
 export function initialFilters(query, recent) {
@@ -20,13 +22,17 @@ export function initialFilters(query, recent) {
   }
 }
 
-// 查询参数保留原始十进制文本，仅为比较上下限转成定点整数。
+// 金额比较和余额核对使用十位小数的定点整数，避免浮点误差。
+function toUnits(text) {
+  const [integer, fraction = ''] = text.split('.')
+  return BigInt(integer + fraction.padEnd(10, '0'))
+}
+
 function scaledPoints(value) {
   if (!/^\d{1,10}(?:\.\d{1,10})?$/.test(value)) {
     throw new Error('实扣点数须为非负数，整数和小数部分各最多 10 位')
   }
-  const [integer, fraction = ''] = value.split('.')
-  return BigInt(integer + fraction.padEnd(10, '0'))
+  return toUnits(value)
 }
 
 export function buildQuery(filters) {
@@ -53,6 +59,39 @@ export function buildQuery(filters) {
 export function formatDifference(value) {
   const text = formatPoints(value)
   return text !== '0' && /^\d/.test(text) ? '+' + text : text
+}
+
+export function recordedPoints(value) {
+  return value == null || value === '' ? '未记录' : formatPoints(value)
+}
+
+// 有些账单缺少余额信息，仍能根据计费规则重算应扣。
+export function calculatedTotal(summary) {
+  const total = Number(summary.total)
+  const count = Number(summary.calculatedCount ?? (total - Number(summary.unknownCount)))
+  return {
+    label: count < total ? `重算应扣合计（可重算 ${count} 笔）` : '重算应扣合计',
+    amount: total > 0 && count === 0 ? '—' : formatPoints(summary.calculatedPoints) + ' 点'
+  }
+}
+
+// 只核对接口返回的金额，不从当前账户或实扣金额反推旧账单余额。
+export function balanceReview(row) {
+  const before = formatPoints(row.balanceBefore)
+  const after = formatPoints(row.balanceAfter)
+  const charged = formatPoints(row.chargedPoints)
+  const expected = formatPoints(row.expectedPoints)
+  const complete = ![before, after, charged].includes('—')
+  const balanced = complete && toUnits(before) - toUnits(charged) === toUnits(after)
+  const equation = complete ? `${before} − ${charged} ${balanced ? '=' : '≠'} ${after} 点` : '余额记录不完整，无法核对'
+  const exact = row.checkStatus === 'NORMAL' && row.balanceCapped === false
+    && balanced && after === '0' && charged !== '0' && expected === charged
+  return {
+    equation,
+    note: exact ? '扣前余额恰好等于当时应扣，本次已足额扣除，余额刚好用尽。'
+      : (checks[row.checkStatus] || checks.UNKNOWN).note,
+    capped: row.balanceCapped == null ? '未记录' : row.balanceCapped ? '是' : '否'
+  }
 }
 
 export function calculation(row) {

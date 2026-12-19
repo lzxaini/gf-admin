@@ -64,10 +64,12 @@
           <div><span>符合条件</span><strong>{{ summary.total }} 笔</strong></div>
           <div><span>实扣合计</span><strong>{{ formatPoints(summary.chargedPoints) }} 点</strong></div>
           <div>
-            <span>重算应扣合计{{ Number(summary.unknownCount) ? '（不含数据不足）' : '' }}</span>
-            <strong>{{ Number(summary.unknownCount) && summary.unknownCount === summary.total ? '—' : formatPoints(summary.calculatedPoints) + ' 点' }}</strong>
+            <span>{{ recalculated.label }}</span>
+            <strong>{{ recalculated.amount }}</strong>
           </div>
           <div class="counts">
+            <el-tag type="warning">余额不足扣至 0（{{ summary.cappedCount ?? '—' }} 笔）</el-tag>
+            <el-tag type="danger">账目不符 {{ summary.mismatchCount ?? '—' }} 笔</el-tag>
             <el-tag type="warning">实扣较少 {{ summary.lessCount }} 笔</el-tag>
             <el-tag type="danger">实扣较多 {{ summary.moreCount }} 笔</el-tag>
             <el-tag type="info">零点结算 {{ summary.zeroCount }} 笔</el-tag>
@@ -75,7 +77,7 @@
           </div>
         </div>
         <div class="caption">
-          <span>差额 = 实扣 − 重算应扣。账单未记录扣点前后余额，实扣较少时无法仅凭差额确认是否触及余额上限。</span>
+          <span>差额 = 实扣 − 重算应扣。扣前余额低于当时应扣才算余额不足，刚好用尽算足额扣除。历史账单缺失的余额显示为“未记录”。</span>
           <el-button v-if="summary" text type="primary" icon="Refresh" @click="reload">刷新结果</el-button>
         </div>
         <el-table :data="state.rows" row-key="sessionId" empty-text="当前条件下没有已入账的扣点记录">
@@ -87,6 +89,24 @@
           <el-table-column label="机构 / 设备识别号" min-width="170">
             <template #default="{ row }">
               {{ row.deptName || '—' }}<span class="secondary">{{ row.serialNumber || '—' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="扣前余额" min-width="175" align="right">
+            <template #default="{ row }">{{ recordedPoints(row.balanceBefore) }}</template>
+          </el-table-column>
+          <el-table-column label="实扣点数" min-width="146" align="right">
+            <template #default="{ row }"><strong>{{ formatPoints(row.chargedPoints) }}</strong></template>
+          </el-table-column>
+          <el-table-column label="扣后余额" min-width="175" align="right">
+            <template #default="{ row }">
+              <span :class="{ capped: row.checkStatus === 'CAPPED' }">{{ recordedPoints(row.balanceAfter) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="核对结果" width="146" align="center">
+            <template #default="{ row }">
+              <el-tag :type="checks[row.checkStatus]?.type || 'info'" :effect="row.checkStatus === 'CAPPED' ? 'dark' : 'light'">
+                {{ checks[row.checkStatus]?.label || '数据不足' }}
+              </el-tag>
             </template>
           </el-table-column>
           <el-table-column label="操作人" min-width="120">
@@ -101,19 +121,11 @@
               <span class="secondary">{{ row.status === 'OPEN' ? '进行中' : formatDuration(row.durationMs) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="实扣点数" min-width="146" align="right">
-            <template #default="{ row }"><strong>{{ formatPoints(row.chargedPoints) }}</strong></template>
-          </el-table-column>
           <el-table-column label="重算应扣" min-width="146" align="right">
             <template #default="{ row }">{{ formatPoints(row.calculatedPoints) }}</template>
           </el-table-column>
           <el-table-column label="差额" min-width="150" align="right">
             <template #default="{ row }">{{ formatDifference(row.differencePoints) }}</template>
-          </el-table-column>
-          <el-table-column label="核对结果" width="106" align="center">
-            <template #default="{ row }">
-              <el-tag :type="checks[row.checkStatus]?.type || 'info'">{{ checks[row.checkStatus]?.label || '数据不足' }}</el-tag>
-            </template>
           </el-table-column>
           <el-table-column label="操作" width="76" fixed="right" align="center">
             <template #default="{ row }">
@@ -136,7 +148,7 @@ import { useRoute } from 'vue-router'
 import { dayjs } from 'element-plus'
 import { listDeductionRecords } from '@/api/gf/deductionRecords'
 import { formatDuration, formatPoints } from '@/utils/billing'
-import { buildQuery, checks, createPageLoader, formatDifference, initialFilters, modes } from './model'
+import { buildQuery, calculatedTotal, checks, createPageLoader, formatDifference, initialFilters, modes, recordedPoints } from './model'
 import DeductionDetail from './DeductionDetail.vue'
 
 const route = useRoute()
@@ -144,6 +156,7 @@ const filters = ref({})
 const validation = ref('')
 const state = reactive({ loading: false, failed: false, rows: [], summary: null, total: 0 })
 const summary = computed(() => state.summary)
+const recalculated = computed(() => summary.value && calculatedTotal(summary.value))
 const load = createPageLoader(listDeductionRecords, state)
 const page = ref(1)
 const limit = ref(20)
@@ -213,6 +226,7 @@ h2 { margin: 0; color: var(--el-text-color-primary); font-size: 20px; }
 .counts { flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .caption { justify-content: space-between; margin: 12px 0; }
 .secondary { display: block; color: var(--el-text-color-regular); font-size: 12px; }
+.capped { color: var(--el-color-warning-dark-2); font-weight: 700; }
 @media (max-width: 1360px) {
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .counts { margin-left: 0; }
