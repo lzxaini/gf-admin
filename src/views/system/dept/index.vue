@@ -153,15 +153,15 @@
 					</el-col>
 					<el-col :xs="24" :sm="12">
 						<el-form-item label="充值点数">
-							<el-input-number v-model="rechargeAmount" placeholder="请输入充值点数" style="width: 100%" />
+							<el-input v-model="rechargeAmount" placeholder="最多两位小数，负数为扣减" :disabled="recharging" />
 						</el-form-item>
 					</el-col>
 				</el-row>
 			</el-form>
 			<template #footer>
 				<div class="dialog-footer">
-					<el-button type="primary" @click="rechargeSubmit">确 定</el-button>
-					<el-button @click="rechargeClose">取 消</el-button>
+					<el-button type="primary" :loading="recharging" @click="rechargeSubmit">确 定</el-button>
+					<el-button :disabled="recharging" @click="rechargeClose">取 消</el-button>
 				</div>
 			</template>
 		</el-dialog>
@@ -189,7 +189,8 @@ const refreshTable = ref(true);
 const deptType = ref()
 const rechargeOpen = ref(false);
 const rechargeInfo = ref()
-const rechargeAmount = ref(0)
+const rechargeAmount = ref('')
+const recharging = ref(false)
 const total = ref(0);
 const data = reactive({
 	form: {},
@@ -344,18 +345,30 @@ function setUserInfo(info) {
 	});
 }
 function rechargeDialog(row) {
+	if (recharging.value) return
+	rechargeAmount.value = ''
 	rechargeInfo.value = row
 	rechargeOpen.value = true
 }
 function rechargeSubmit() {
+	if (recharging.value) return
+	const amount = rechargeAmount.value.trim()
+	// 按输入原文检查，避免数字组件先将超出精度的金额四舍五入。
+	if (!/^-?(?:\d+|\d*\.\d{1,2}0*)$/.test(amount) || Number(amount) === 0 || Math.abs(Number(amount)) > 99999999.99) {
+		proxy.$modal.msgWarning('点数不能为零，最多两位小数，绝对值不能超过 99999999.99')
+		return
+	}
 	let params = {
 		deptId: rechargeInfo.value.deptId,
 		deptName: rechargeInfo.value.deptName,
-		rechargeAmount: rechargeAmount.value
+		rechargeAmount: amount
 	}
-	addRechargeRecords(params).then(res => {
-		proxy.$modal.msgSuccess("充值成功");
+	recharging.value = true
+	addRechargeRecords(params).then(() => {
+		proxy.$modal.msgSuccess(Number(amount) < 0 ? "扣减成功" : "充值成功");
 		rechargeOpen.value = false
+	}).finally(() => {
+		recharging.value = false
 	})
 }
 function rechargeClose(row) {
