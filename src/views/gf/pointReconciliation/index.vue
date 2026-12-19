@@ -41,6 +41,8 @@
           <div class="toolbar">
             <strong>{{ applied.startTime }} 至 {{ applied.endTime }}</strong>
             <div class="actions">
+              <el-button v-if="canViewDaily" type="primary" plain title="按已查询的门店和自然日查看日对账历史"
+                @click="viewDaily(applied)">日对账历史</el-button>
               <el-button type="danger" plain @click="toggleMismatch">
                 {{ applied.checkStatus === 'MISMATCH' ? '查看全部结果' : '只看不一致' }}
               </el-button>
@@ -109,6 +111,7 @@ import { checkPermi } from '@/utils/permission'
 import { createPageLoader } from '../deductionRecords/model'
 import { ledgerRange } from '../pointLedger/model'
 import { usePointLedgerLink } from '../pointLedger/navigation'
+import { useDailyReconciliationLink } from '../dailyReconciliation/navigation'
 import { buildQuery, columns, displayPoints, initialFilters, results } from './model'
 import ReconciliationDetail from './ReconciliationDetail.vue'
 
@@ -117,6 +120,7 @@ const router = useRouter()
 const wide = useMediaQuery('(min-width: 960px)')
 const canList = checkPermi(['gf:pointReconciliation:list'])
 const { canViewLedger, viewPeriodLedger } = usePointLedgerLink()
+const { canViewDaily, viewDaily } = useDailyReconciliationLink()
 const filters = ref(initialFilters())
 const applied = ref(null)
 const validation = ref('')
@@ -209,6 +213,7 @@ h2 { margin: 0; color: var(--el-text-color-primary); font-size: 20px; }
 .message { margin-bottom: 14px; }
 .report { min-height: 180px; }
 .toolbar { justify-content: space-between; font-size: 14px; }
+.toolbar .actions { flex-wrap: wrap; row-gap: 8px; }
 .summary { padding: 18px 20px; border-radius: 8px; background: var(--el-fill-color-light); display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; }
 .mismatch { color: var(--el-color-danger-dark-2); font-weight: 700; }

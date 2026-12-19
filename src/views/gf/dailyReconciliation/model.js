@@ -37,6 +37,14 @@ export function businessPeriod(start, end = start) {
   return times
 }
 
+// 在线时段可能只覆盖自然日的一部分，不能沿用该时段的对账结论。
+export function historyQuery({ deptId, deptName, startTime, endTime }) {
+  const query = { startDate: startTime.slice(0, 10), endDate: endTime.slice(0, 10) }
+  if (deptId) query.deptId = deptId
+  else if (deptName) query.deptName = deptName
+  return query
+}
+
 export function initialFilters(query = {}, now) {
   const text = key => typeof query[key] === 'string' ? query[key].trim() : ''
   const id = text('deptId')

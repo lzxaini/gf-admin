@@ -2,11 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   actionOptions, actionPayload, buildQuery, businessDates, businessPeriod, initialFilters,
-  expectedBalanceLabel, issueLabel, submitAction
+  expectedBalanceLabel, historyQuery, issueLabel, submitAction
 } from '../src/views/gf/dailyReconciliation/model.js'
 
 const id = '9223372036854775807'
 const open = { id, checkStatus: 'MISMATCH', handleStatus: 'OPEN', version: 0 }
+
+test('在线对账联查保留门店和跨日范围，不把局部时段结论当作整日结论', () => {
+  const applied = {
+    startTime: '2026-12-01 23:59:59', endTime: '2026-12-02 00:00:00',
+    checkStatus: 'MISMATCH', pageNum: 4
+  }
+  const dates = { startDate: '2026-12-01', endDate: '2026-12-02' }
+  for (const store of [{}, { deptId: id }, { deptName: '南山店' }]) {
+    const query = historyQuery({ ...applied, ...store })
+    assert.deepEqual(query, { ...dates, ...store })
+    assert.deepEqual(buildQuery(initialFilters(query)), query)
+  }
+})
 
 test('当前业务日按北京时间切换，默认查询截至昨天的七个完整自然日', () => {
   const now = new Date('2025-12-31T16:00:00.000Z')
