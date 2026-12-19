@@ -129,12 +129,13 @@
 						<div class="cell-total">{{ formatPoints(row.total) }} pts</div>
 					</template>
 				</el-table-column>
-				<el-table-column v-if="canViewDeductions || canViewLedger" label="操作" align="center" fixed="right"
-					:width="canViewDeductions && canViewLedger && !narrow ? 172 : 108">
+				<el-table-column v-if="actionCount" label="操作" align="center" fixed="right"
+					:width="narrow ? 108 : 36 + 72 * actionCount">
 					<template #default="{ row }">
 						<el-space :direction="narrow ? 'vertical' : 'horizontal'" :size="narrow ? 2 : 8">
 							<el-button v-if="canViewDeductions" link type="primary" :disabled="!row.deptId" @click="viewDeductions({ deptId: row.deptId })">扣点明细</el-button>
 							<el-button v-if="canViewLedger" link type="primary" :disabled="!row.deptId" @click="viewDepartmentLedger(row.deptId)">余额流水</el-button>
+							<el-button v-if="canViewReconciliation" link type="primary" :disabled="!row.deptId" @click="viewReconciliation({ deptId: row.deptId })">自动对账</el-button>
 						</el-space>
 					</template>
 				</el-table-column>
@@ -163,10 +164,13 @@ import { getDashboardApi, getUserExtendListApi } from '@/api/gf/device';
 import { formatPoints } from '@/utils/billing';
 import { useDeductionLink } from '../deductionRecords/navigation';
 import { usePointLedgerLink } from '../pointLedger/navigation';
+import { usePointReconciliationLink } from '../pointReconciliation/navigation';
 import { Coin, Monitor, TrendCharts, Wallet, Top, Bottom } from '@element-plus/icons-vue';
 
 const { canViewDeductions, viewDeductions } = useDeductionLink();
 const { canViewLedger, viewDepartmentLedger } = usePointLedgerLink();
+const { canViewReconciliation, viewReconciliation } = usePointReconciliationLink();
+const actionCount = [canViewDeductions, canViewLedger, canViewReconciliation].filter(Boolean).length;
 const narrow = useMediaQuery('(max-width: 768px)');
 const loading = ref(false);
 const dashboard = ref({});

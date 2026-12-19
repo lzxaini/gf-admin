@@ -41,7 +41,7 @@
         </div>
       </el-form>
       <el-alert v-if="validation" :title="validation" type="warning" :closable="false" class="message" />
-      <div v-loading="state.loading" class="results">
+      <div v-if="applied" v-loading="state.loading" class="results">
         <el-alert v-if="state.failed" type="error" title="流水加载失败" :closable="false">
           <el-button link type="primary" @click="reload">重试</el-button>
         </el-alert>
@@ -61,6 +61,10 @@
               <el-tag type="warning">余额不足扣至 0（{{ summary.cappedCount }} 笔）</el-tag>
               <el-tag type="danger">账目不符 {{ summary.mismatchCount }} 笔</el-tag>
               <el-tag type="info">余额未记录 {{ summary.missingBalanceCount }} 笔</el-tag>
+            </div>
+            <div v-if="canViewReconciliation" class="reconcile hint">
+              <el-button link type="primary" :disabled="state.loading" @click="viewReconciliation(applied)">自动对账</el-button>
+              <span>核对{{ applied.deptId || applied.deptName ? '已查询门店' : '全部可见门店' }}{{ applied.startTime ? '在所查时段内' : '最近 7 天' }}的全部流水，忽略变动类型、来源编号和核对结果。</span>
             </div>
           </div>
           <p class="hint">净变动 = 充值合计 − 设备扣点 − 人工扣减。人工扣减来自负数充值。未记录的余额不按 0 点处理。</p>
@@ -116,10 +120,12 @@ import { checkPermi } from '@/utils/permission'
 import { formatPoints } from '@/utils/billing'
 import { listPointLedger } from '@/api/gf/pointLedger'
 import { checks, createPageLoader, recordedPoints } from '../deductionRecords/model'
+import { usePointReconciliationLink } from '../pointReconciliation/navigation'
 import { buildQuery, changeClass, changeTypes, entryKey, initialFilters, ledgerCheck, ledgerRange, signedPoints } from './model'
 import LedgerDetail from './LedgerDetail.vue'
 
 const canList = checkPermi(['gf:pointLedger:list'])
+const { canViewReconciliation, viewReconciliation } = usePointReconciliationLink()
 const route = useRoute()
 const router = useRouter()
 const filters = ref(initialFilters())
@@ -136,15 +142,15 @@ const page = ref(1)
 const limit = ref(20)
 const opened = ref(false)
 const selected = ref(null)
-let applied
+const applied = ref(null)
 
 function reload() {
-  if (canList && applied) load({ ...applied, pageNum: page.value, pageSize: limit.value })
+  if (canList && applied.value) load({ ...applied.value, pageNum: page.value, pageSize: limit.value })
 }
 
 function search() {
   try {
-    applied = buildQuery(filters.value)
+    applied.value = buildQuery(filters.value)
   } catch (error) {
     validation.value = error.message
     return
@@ -168,7 +174,14 @@ function showEntry(row) {
 watch(() => route.fullPath, () => {
   opened.value = false
   if (!canList || route.name !== 'PointLedger') return
-  filters.value = initialFilters(route.query)
+  applied.value = null
+  try {
+    filters.value = initialFilters(route.query)
+  } catch (error) {
+    filters.value = initialFilters()
+    validation.value = error.message
+    return
+  }
   search()
 }, { immediate: true })
 </script>
@@ -177,6 +190,7 @@ watch(() => route.fullPath, () => {
 .ledger { font-variant-numeric: tabular-nums; }
 .heading, .summary-header, .counts, .actions { display: flex; align-items: center; }
 .heading, .counts { gap: 10px; flex-wrap: wrap; }
+.reconcile { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; }
 .heading, .hint, dt { font-size: 13px; color: var(--el-text-color-regular); line-height: 1.65; }
 h2 { margin: 0; font-size: 20px; color: var(--el-text-color-primary); }
 .filters { display: grid; grid-template-columns: minmax(398px, 1.6fr) minmax(242px, 1fr) minmax(198px, 1fr); gap: 16px; margin: 18px 0; }
